@@ -1,0 +1,80 @@
+-- ======================================================================
+-- VirtueMart to OpenCart 3 Product Export SQL Script
+-- ======================================================================
+
+-- ATTENTION: Before running this query, you MUST make two replacements 
+-- in any text editor:
+-- 1. Replace the `jos_` prefix with your actual Joomla database prefix 
+--    (e.g., `y2k8_`, `j25_`, etc.).
+-- 2. Replace the `_en_gb` language suffix with the one used in your 
+--    VirtueMart installation (e.g., `_ru_ru`, `_uk_ua`).
+--
+-- Note: This query uses MAX() functions to prevent errors on MySQL 
+-- servers with ONLY_FULL_GROUP_BY strict mode enabled.
+
+SELECT 
+    p.virtuemart_product_id AS `Product ID`,
+    MAX(p.product_sku) AS `SKU`,
+    MAX(pl.product_name) AS `Product Name`,
+    -- You might need to clean the description from extra HTML tags later
+    MAX(pl.product_desc) AS `Description`,
+    MAX(pl.slug) AS `SEO URL (Keyword)`,
+    
+    -- Product Price
+    ROUND(MAX(pp.product_price), 2) AS `Price`,
+    
+    -- Stock Quantity
+    MAX(p.product_in_stock) AS `Quantity`,
+    
+    -- Main Image Path
+    -- VirtueMart usually stores paths like 'images/stories/virtuemart/product/name.jpg'
+    -- OpenCart uses 'catalog/...'. You can mass-replace this in Excel later.
+    MAX(m.file_url) AS `Image`,
+    
+    -- Concatenate all categories the product belongs to
+    GROUP_CONCAT(DISTINCT cl.category_name SEPARATOR ', ') AS `Categories`,
+    
+    -- Dimensions and Weight
+    MAX(p.product_weight) AS `Weight`,
+    MAX(p.product_length) AS `Length`,
+    MAX(p.product_width) AS `Width`,
+    MAX(p.product_height) AS `Height`,
+    
+    -- Status: 1 = Enabled, 0 = Disabled
+    MAX(p.published) AS `Status (1=On, 0=Off)`,
+    
+    -- Dates
+    MAX(p.created_on) AS `Date Added`
+
+FROM 
+    `jos_virtuemart_products` p
+
+-- Join translations (names and descriptions)
+LEFT JOIN 
+    `jos_virtuemart_products_en_gb` pl ON p.virtuemart_product_id = pl.virtuemart_product_id
+
+-- Join prices
+LEFT JOIN 
+    `jos_virtuemart_product_prices` pp ON p.virtuemart_product_id = pp.virtuemart_product_id
+
+-- Join category relations
+LEFT JOIN 
+    `jos_virtuemart_product_categories` pc ON p.virtuemart_product_id = pc.virtuemart_product_id
+
+-- Join category names
+LEFT JOIN 
+    `jos_virtuemart_categories_en_gb` cl ON pc.virtuemart_category_id = cl.virtuemart_category_id
+
+-- Join media/images (fetching only the first/main product image)
+LEFT JOIN 
+    `jos_virtuemart_product_medias` pm ON p.virtuemart_product_id = pm.virtuemart_product_id
+LEFT JOIN 
+    `jos_virtuemart_medias` m ON pm.virtuemart_media_id = m.virtuemart_media_id AND m.file_type = 'product'
+
+-- Group by Product ID to ensure one row per product
+GROUP BY 
+    p.virtuemart_product_id
+
+-- Sort by ID
+ORDER BY 
+    p.virtuemart_product_id ASC;
